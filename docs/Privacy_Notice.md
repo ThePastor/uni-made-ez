@@ -1,9 +1,9 @@
 # Privacy Notice — UNI Made EZ
 
-**Publisher:** JohnsonX Labs, British Columbia, Canada
+**Publisher:** Altamar Digital Studio, British Columbia, Canada
 **Application:** UNI Made EZ — <https://thepastor.github.io/uni-made-ez/>
 **Version this notice describes:** v2.86, 3 November 2026
-**Privacy contact:** johnsonxcorp@outlook.com
+**Privacy contact:** altamardigitalstudio@gmail.com
 **Applicable law:** *Personal Information Protection Act* (SBC 2003, c. 63) (British Columbia)
 
 This notice is the operative document. The same account, written to be read by a student rather
@@ -153,7 +153,7 @@ while it is open, and nothing at all if it is closed. Pressing **Send it** sends
 - **Free text can contain anything.** The form tells the student plainly that it is read by the
   publisher, so they can leave out what they would not want read. The publisher does not publish,
   quote or share notes.
-- **Who reads it:** only JohnsonX Labs, signed in to the database. The key in the page can add a note
+- **Who reads it:** only Altamar Digital Studio, signed in to the database. The key in the page can add a note
   through a database function and **cannot read one back** — the table has no read permission for
   it at all. The owner's panel in the app shows counts only.
 - **Checked twice.** Length, kind and email format are checked in the page and again by the database
@@ -223,7 +223,7 @@ the hosts see the device's IP address and browser.
 - **Verified, not assumed.** Tested against the live database by attempting to read, alter and
   delete the rows using the key that ships in the page, and being refused each time. A
   configuration screen saying the right thing is not evidence; a refused read is.
-- **Who can read personal information:** JohnsonX Labs, authenticated to that database. Nobody else.
+- **Who can read personal information:** Altamar Digital Studio, authenticated to that database. Nobody else.
 - **Sub-processor:** Supabase Inc. (database hosting). GitHub, Inc. serves the static page and
   receives ordinary web-server request logs as any web host does; it receives no application data.
 - **Not a sub-processor, but named for completeness:** Wikimedia Foundation and Jina AI
