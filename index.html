@@ -2845,6 +2845,23 @@ figure.worked:has(.explain-it[open]):not(.ex-shown) li.ex-target .why::after { c
 .added-band p { margin: 4px 0 0; }
 .added-band .btn { min-height: 44px; }
 
+
+/* ---------- footer layout (v2.94): note + action on top, maker / rights / version on one tidy line ---------- */
+.foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 18px 40px; }
+.foot .foot-note { margin: 0; max-width: 82ch; line-height: 1.7; text-transform: none; letter-spacing: .02em; }
+.foot .foot-actions { justify-self: end; }
+.foot .foot-legal { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding-top: 18px; border-top: 1px solid color-mix(in srgb, var(--inverse-ink-2) 35%, transparent); }
+.foot .foot-maker { display: inline-flex; align-items: center; gap: 12px; }
+.foot .foot-maker .by { text-transform: uppercase; letter-spacing: .1em; opacity: .8; }
+.foot .foot-legal .build { margin-left: auto; text-transform: uppercase; letter-spacing: .1em; }
+.foot .foot-legal .jxc-logo.jxc-txt { font-size: 17px; }
+@media (max-width: 720px) {
+  .foot { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .foot .foot-actions { justify-self: start; }
+  .foot .foot-legal { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .foot .foot-legal .build { margin-left: 0; }
+  .foot .rights { white-space: normal; }
+}
 </style>
 </head>
 <body>
@@ -52386,7 +52403,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
 (() => {
   // BUILD — bump this whenever a new index.html goes up to GitHub Pages. It shows in the footer, so
   // opening the live site and reading the footer tells you which build you are actually looking at.
-  const BUILD = { v: '2.93', date: '30 November 2026', year: 2026 };
+  const BUILD = { v: '2.94', date: '30 November 2026', year: 2026 };
   // assembled at run time so the address is not a plain string in the page source (address-harvesting bots on a public site)
   const OWNER_EMAIL = ['johnsonxcorp', ['outlook', 'com'].join('.')].join('@');
   /* The one sentence that says what this is. It appears under the wordmark, and build.js uses
@@ -52399,6 +52416,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
      because the person who needs it is the one who just watched the app refresh itself and wants to
      know what moved. Trim the tail when it gets past a dozen; nobody reads further back than that. */
   const WHATS_NEW = [
+    ['2.94', '<b>A tidier footer.</b> The note, the Suggest button, the maker\u2019s mark, the rights line and the version now sit in two clean rows instead of one crowded line, and nothing runs off the screen on a phone. Nothing else changed.'],
     ['2.93', '<b>A new maker\u2019s name: Altamar Digital Studio.</b> JohnsonX Labs is now Altamar Digital Studio, a registered business in Kamloops, BC. The mark at the foot of the page, the legal and privacy text and the contact address (altamardigitalstudio@gmail.com) have changed. Nothing else changed.'],
     ['2.92', '<b>Better cards from your own notes, and a clear finish when you add a file.</b> From our first tester\u2019s report on a deck built from her own study notes: subtitles are no longer used as answers (\u201cWhat is Net Neutrality?\u201d is answered with its definition, not \u201cAccess and Gatekeeper Power\u201d); a \u201cDefinition:\u201d line now makes the card for its term; one-word labels and study tips (\u201cUnderline\u201d, \u201cPrinciple\u201d) no longer become context-free cards; the people in a case study get \u201cWho is \u2026?\u201d cards; file names, reading lists and near-duplicates are left out; names keep their capitals; and \u201cWhat are LifeLabs?\u201d reads \u201cWhat is LifeLabs?\u201d. And after you add a file, a <b>Done</b> band now says it has been read, with <b>Start studying</b> right there.'],
     ['2.91', '<b>A glossary for every course.</b> Each course page now has a <b>Glossary</b>: every term the course defines, A to Z, searchable, with its definition and a link to the lesson it comes from. In the lessons, those terms are underlined with dots \u2014 tap one to see its definition without losing your place. The glossary is built only from the course\u2019s own definitions and term cards, so it says exactly what the lessons say.'],
@@ -53615,7 +53633,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
   /* The footer carries the copyright line on every page. A notice does not create the right — that
      exists from the moment the code is written — but it removes any argument that a copier did not
      know, and it is the one place a reader is certain to see it. */
-  const foot = () => `<footer class="foot"><span>Study material is built on your device by the built-in study engine — your files never leave your browser. Check it against your course notes.</span><span class="maker"><button type="button" class="suggest-link" data-act="suggest">Suggest an idea</button><span class="by">Built by</span><a class="jxc-home" href="https://thepastor.github.io/" target="_blank" rel="noopener" title="Altamar Digital Studio — see all our apps" style="color:inherit;text-decoration:none">${makerMark()}</a><a class="rights" href="#/rights">&copy; ${BUILD.year} ${OWNER_NAME} &middot; All rights reserved</a><button type="button" class="build" data-act="whats-new" title="What changed in this version">&middot; v${BUILD.v} &middot; ${BUILD.date}</button></span></footer>`;
+  const foot = () => `<footer class="foot"><p class="foot-note">Study material is built on your device by the built-in study engine — your files never leave your browser. Check it against your course notes.</p><div class="foot-actions"><button type="button" class="suggest-link" data-act="suggest">Suggest an idea</button></div><div class="foot-legal"><span class="foot-maker"><span class="by">Built by</span><a class="jxc-home" href="https://thepastor.github.io/" target="_blank" rel="noopener" title="Altamar Digital Studio — see all our apps" style="color:inherit;text-decoration:none">${makerMark()}</a></span><a class="rights" href="#/rights">&copy; ${BUILD.year} ${OWNER_NAME} &middot; All rights reserved</a><button type="button" class="build" data-act="whats-new" title="What changed in this version">v${BUILD.v} &middot; ${BUILD.date}</button></div></footer>`;
   const frame = html => `<div class="frame">${html}</div>`;
 
   /* ---------- home ---------- */
