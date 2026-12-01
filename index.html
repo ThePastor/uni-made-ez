@@ -22,7 +22,7 @@
 <title>UNI Made EZ — courses taught in full, and your own files turned into study material</title>
 <meta name="description" content="Two ways to study: courses written out in full, or your own lecture files turned into cards, summaries and quizzes. Both run entirely in your browser.">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#F2F8F9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#F7F3EA" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0C0C0D" media="(prefers-color-scheme: dark)">
 <meta name="referrer" content="no-referrer">
 <meta name="copyright" content="Copyright (c) 2026 Anndy Johnson, operating as Altamar Digital Studio. All rights reserved.">
@@ -59,16 +59,16 @@
    Proprietary. Not open source: see LICENSE. */
 /* ---------- UNI Made EZ — visual system (hairline grid, mint, halftone) ---------- */
 :root {
-  --bg: #F2F8F9;
-  --surface: #FFFFFF;
-  --surface-2: #E6F1F4;
-  --surface-3: #D6E7EC;
+  --bg: #F7F3EA;
+  --surface: #FFFDF8;
+  --surface-2: #EEF3EF;
+  --surface-3: #DCE7E3;
   --ink: #0E2A3A;
   --ink-2: #2D4856;
   --ink-3: #3C5662;
-  --line: #16405A;
-  --line-soft: #C9DCE3;
-  --accent: #09626A;
+  --line: #1B4A5E;
+  --line-soft: #DCD4C3;
+  --accent: #0A5A62;
   --accent-ink: #FFFFFF;
   --accent-soft: #D2EEF0;
   --accent-deep: #0A5A62;
@@ -78,7 +78,7 @@
   --coral: #FF7A59;
   --coral-soft: #FFE0D6;
   --sky: #CFEAF3;
-  --tint-1: #DDF0F6;
+  --tint-1: #EAF4F2;
   --tint-2: #ECFAB9;
   --tint-3: #D3F3E3;
   --tint-4: #FFE1D6;
@@ -2862,6 +2862,47 @@ figure.worked:has(.explain-it[open]):not(.ex-shown) li.ex-target .why::after { c
   .foot .foot-legal .build { margin-left: 0; }
   .foot .rights { white-space: normal; }
 }
+
+/* ================= FIELD NOTEBOOK (2.95) =================
+   UNI Made EZ's own notebook — graph paper, hairlines, mono labels, the lime EZ — on warm sand,
+   with the Altamar horizon pencilled into the graph paper. Square corners, as a notebook has. */
+:root { --radius-lg: 3px; --radius-md: 2px; --radius-sm: 2px; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { --grid: #CFE3E6; --lift: 0 18px 40px -30px rgba(14, 42, 58, .38), 0 1px 0 rgba(14, 42, 58, .06); } }
+:root[data-theme="light"] { --grid: #CFE3E6; --lift: 0 18px 40px -30px rgba(14, 42, 58, .38), 0 1px 0 rgba(14, 42, 58, .06); }
+.hero .art.showcase, .gate .art.welcome-side {
+  position: relative; overflow: hidden;
+  background-image: linear-gradient(var(--grid, var(--line-soft)) 1px, transparent 1px), linear-gradient(90deg, var(--grid, var(--line-soft)) 1px, transparent 1px);
+}
+/* the pencilled horizon: a dashed benchland ridge over a turquoise wave, along the foot of the graph paper */
+.hero .art.showcase::after, .gate .art.welcome-side::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 110px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 110' preserveAspectRatio='none'%3E%3Cpath d='M0 56 L110 38 L170 46 L250 16 L350 20 L410 42 L600 32' fill='none' stroke='%237E8C5C' stroke-width='2' stroke-dasharray='6 5' vector-effect='non-scaling-stroke'/%3E%3Cpath d='M0 86 q30 -12 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0' fill='none' stroke='%2312A9B8' stroke-width='2.5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") bottom / 100% 100% no-repeat;
+  opacity: .9;
+}
+.hero .art.showcase > *, .gate .art.welcome-side > * { position: relative; z-index: 1; }
+.shot { border-color: var(--line); }
+
+/* subjects in the four shore colours: turquoise and coral (the Bahamas), sage and gold (Kamloops) */
+.hero.studio + .doors .subj-card::before { border-radius: 1px; width: 8px; height: 8px; }
+.hero.studio + .doors .subj-card:nth-child(4n+1)::before { background: #12A9B8; }
+.hero.studio + .doors .subj-card:nth-child(4n+2)::before { background: #FF7A59; }
+.hero.studio + .doors .subj-card:nth-child(4n+3)::before { background: #7E8C5C; }
+.hero.studio + .doors .subj-card:nth-child(4n+4)::before { background: #E1A23C; }
+.welcome-side .index li { position: relative; padding-left: 34px; }
+.welcome-side .index li::before { content: ""; position: absolute; left: 18px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 1px; background: #12A9B8; }
+.welcome-side .index li:nth-child(4n+2)::before { background: #FF7A59; }
+.welcome-side .index li:nth-child(4n+3)::before { background: #7E8C5C; }
+.welcome-side .index li:nth-child(4n+4)::before { background: #E1A23C; }
+
+/* fixes: one bullet, not two; course meta wraps neatly with the arrow at the end */
+main ul.rights-list { list-style: none; padding-left: 0; }
+.course-card .meta { flex-wrap: wrap; row-gap: 4px; }
+.course-card .meta .arr { margin-left: auto; }
+
+/* the shared Altamar footer strip */
+.foot { position: relative; border-top: 0; }
+.foot::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: linear-gradient(90deg, #12A9B8, #5CD3DB 45%, #E1A23C 55%, #7E8C5C); }
+.tile .foot::before { display: none; }
 </style>
 </head>
 <body>
@@ -52403,7 +52444,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
 (() => {
   // BUILD — bump this whenever a new index.html goes up to GitHub Pages. It shows in the footer, so
   // opening the live site and reading the footer tells you which build you are actually looking at.
-  const BUILD = { v: '2.94', date: '30 November 2026', year: 2026 };
+  const BUILD = { v: '2.95', date: '30 November 2026', year: 2026 };
   // assembled at run time so the address is not a plain string in the page source (address-harvesting bots on a public site)
   const OWNER_EMAIL = ['johnsonxcorp', ['outlook', 'com'].join('.')].join('@');
   /* The one sentence that says what this is. It appears under the wordmark, and build.js uses
@@ -52416,6 +52457,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
      because the person who needs it is the one who just watched the app refresh itself and wants to
      know what moved. Trim the tail when it gets past a dozen; nobody reads further back than that. */
   const WHATS_NEW = [
+    ['2.95', '<b>A new look: Field Notebook.</b> The same graph paper, hairlines and lime EZ, now on warm sand paper with sea-teal ink, square corners and a pencilled horizon where the Kamloops benchlands meet the sea. Subjects get their own colours, lists lose a doubled bullet, and the footer matches the other Altamar apps. Your courses, files and progress are exactly as they were.'],
     ['2.94', '<b>A tidier footer.</b> The note, the Suggest button, the maker\u2019s mark, the rights line and the version now sit in two clean rows instead of one crowded line, and nothing runs off the screen on a phone. Nothing else changed.'],
     ['2.93', '<b>A new maker\u2019s name: Altamar Digital Studio.</b> JohnsonX Labs is now Altamar Digital Studio, a registered business in Kamloops, BC. The mark at the foot of the page, the legal and privacy text and the contact address (altamardigitalstudio@gmail.com) have changed. Nothing else changed.'],
     ['2.92', '<b>Better cards from your own notes, and a clear finish when you add a file.</b> From our first tester\u2019s report on a deck built from her own study notes: subtitles are no longer used as answers (\u201cWhat is Net Neutrality?\u201d is answered with its definition, not \u201cAccess and Gatekeeper Power\u201d); a \u201cDefinition:\u201d line now makes the card for its term; one-word labels and study tips (\u201cUnderline\u201d, \u201cPrinciple\u201d) no longer become context-free cards; the people in a case study get \u201cWho is \u2026?\u201d cards; file names, reading lists and near-duplicates are left out; names keep their capitals; and \u201cWhat are LifeLabs?\u201d reads \u201cWhat is LifeLabs?\u201d. And after you add a file, a <b>Done</b> band now says it has been read, with <b>Start studying</b> right there.'],
