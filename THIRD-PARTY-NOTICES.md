@@ -98,3 +98,8 @@ Drives the eighteen test suites. Licensed under the **Apache License, Version
   the licence before adding a dependency.
 
 Last reviewed: 4 September 2026, build v2.9.
+
+
+## Space Grotesk (typeface)
+
+Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk). Licensed under the SIL Open Font License, Version 1.1 (https://openfontlicense.org). Embedded in the app as a Latin subset; used for headings since 2.96.
