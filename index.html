@@ -2961,7 +2961,457 @@ body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 
 /* dark: the same night colours, with lime as the accent */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent: #C6F432; --accent-ink: #111111; --accent-deep: #D9F56B; --accent-soft: #263016; } }
 :root[data-theme="dark"] { --accent: #C6F432; --accent-ink: #111111; --accent-deep: #D9F56B; --accent-soft: #263016; }
+
+/* ================= ACCOUNTS (2.97) ================= */
+.topbar .acct-cell { display: flex; align-items: center; padding: 0 14px; }
+.topbar .acct-cell .aa-btn { height: 36px; border-width: 2px; font-family: var(--font-mono); font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; }
+.topbar .acct-cell .aa-btn .aa-av { text-transform: none; }
+@media (max-width: 640px) { .topbar .acct-cell { padding: 0 8px; } .topbar .acct-cell .aa-btn { width: 36px; } }
+.welcome-acct, .signup-acct { max-width: 460px; margin-top: 8px; }
+.welcome-acct .aa-kick, .welcome-acct .aa-h, .welcome-acct .aa-sub { display: none; }
+.welcome .welcome-acts { margin-top: 12px; }
 </style>
+<script>/* ALTAMAR ACCOUNT (shared module) */
+/* ============================================================================
+   Altamar account — one sign-in for every Altamar app (Altamar Digital Studio)
+   Copyright © 2026 Anndy Johnson, operating as Altamar Digital Studio. All rights reserved.
+
+   Plain REST against Supabase Auth, no SDK. All four apps live on the same site
+   (thepastor.github.io), so they share one localStorage: signing in on one app
+   signs you in on all of them, and signing out signs you out of all of them.
+
+   What it asks for: name, email, whether you are a student or a professor, and a
+   password (or Google). The name and role are kept on the account itself
+   (user_metadata) and, when the table exists, in altamar_profiles.
+
+   Mounts itself on any element with  data-altamar-account  (the header button)
+   and  data-altamar-form="signup|signin"  (an inline form), including ones an app
+   draws later.
+   ========================================================================== */
+(function () {
+  'use strict';
+  if (window.AltamarAccount) return;
+  var KEY = 'altamar.session';
+  var CFG = { url: '', key: '', app: 'Altamar', appId: '', privacy: '', theme: {} };
+  var SESS = null, LISTENERS = [], GOOGLE = null, PENDING = null, READY = false;
+
+  /* ---------- 1. an OAuth or recovery return, taken out of the address before any app reads it ---------- */
+  (function takeReturn() {
+    var h = location.hash || '';
+    if (!/(^#|&)(access_token|error_description|error)=/.test(h)) return;
+    var p = {};
+    h.slice(1).split('&').forEach(function (kv) { var i = kv.indexOf('='); if (i > 0) p[decodeURIComponent(kv.slice(0, i))] = decodeURIComponent(kv.slice(i + 1).replace(/\+/g, ' ')); });
+    var back = '';
+    try { back = sessionStorage.getItem('altamar.back') || ''; sessionStorage.removeItem('altamar.back'); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname + location.search + back); } catch (e) { location.hash = back; }
+    if (p.access_token) {
+      PENDING = { type: p.type || 'oauth', d: { access_token: p.access_token, refresh_token: p.refresh_token, expires_in: +p.expires_in || 3600 } };
+    } else if (p.error || p.error_description) {
+      PENDING = { type: 'error', msg: p.error_description || p.error };
+    }
+  })();
+
+  /* ---------- 2. session ---------- */
+  function load() { try { var r = localStorage.getItem(KEY); var s = r ? JSON.parse(r) : null; return s && s.access_token ? s : null; } catch (e) { return null; } }
+  function store(s) { SESS = s; try { s ? localStorage.setItem(KEY, JSON.stringify(s)) : localStorage.removeItem(KEY); } catch (e) {} }
+  function fromToken(d, user) {
+    var u = user || d.user || {}, m = u.user_metadata || {};
+    var old = SESS && SESS.user && SESS.user.id === u.id ? SESS.user : {};
+    return {
+      access_token: d.access_token, refresh_token: d.refresh_token,
+      expires_at: Date.now() + ((d.expires_in || 3600) * 1000) - 30000,
+      user: {
+        id: u.id, email: u.email, created_at: u.created_at,
+        name: m.name || m.full_name || old.name || '',
+        role: m.role || old.role || '',
+        provider: (u.app_metadata && u.app_metadata.provider) || old.provider || 'email'
+      }
+    };
+  }
+  function on() { return !!(CFG.url && CFG.key) && !inArtifact(); }
+  function inArtifact() { try { return !!window.claude; } catch (e) { return false; } }
+
+  function api(path, opts, auth) {
+    opts = opts || {};
+    var h = { apikey: CFG.key, 'Content-Type': 'application/json' };
+    if (auth && SESS) h.Authorization = 'Bearer ' + SESS.access_token;
+    opts.headers = Object.assign(h, opts.headers || {});
+    return fetch(CFG.url.replace(/\/+$/, '') + path, opts).then(function (res) {
+      return res.text().then(function (t) {
+        var d = null; try { d = t ? JSON.parse(t) : null; } catch (e) {}
+        if (!res.ok) { var e2 = new Error(nice(d, res)); e2.status = res.status; throw e2; }
+        return d;
+      });
+    });
+  }
+  function nice(d, res) {
+    var m = String((d && (d.error_description || d.msg || d.message || d.error)) || ('Something went wrong (' + (res ? res.status : '?') + ')'));
+    if (/invalid login credentials/i.test(m)) return 'That email and password do not match. Check both, or use "Forgot password?".';
+    if (/already registered|already been registered|user already/i.test(m)) return 'There is already an account with that email. Sign in instead.';
+    if (/password should be|weak.?password/i.test(m)) return 'That password is too short or too common. Use at least 8 characters.';
+    if (/unable to validate email|invalid.*email|email.*invalid/i.test(m)) return 'That does not look like a working email address.';
+    if (/email not confirmed/i.test(m)) return 'Confirm your email first: open the link we sent you.';
+    if (/rate limit|too many/i.test(m)) return 'Too many tries just now. Wait a minute and try again.';
+    if (/signups? not allowed|disabled/i.test(m)) return 'New accounts are not being accepted right now.';
+    if (/failed to fetch|network/i.test(m)) return 'No connection. Check your internet and try again.';
+    return m;
+  }
+  function fresh() {
+    if (!SESS) return Promise.reject(new Error('Not signed in.'));
+    if (SESS.expires_at && Date.now() < SESS.expires_at) return Promise.resolve(SESS);
+    if (!SESS.refresh_token) { store(null); emit(); return Promise.reject(new Error('Your session ended. Sign in again.')); }
+    return api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: SESS.refresh_token }) })
+      .then(function (d) { store(fromToken(d)); return SESS; })
+      .catch(function (e) { if (e.status && e.status < 500) { store(null); emit(); } throw e; });
+  }
+  function getUser() { return fresh().then(function () { return api('/auth/v1/user', { method: 'GET' }, true); }); }
+  function saveProfile(name, role) {
+    return fresh().then(function () {
+      return api('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ data: { name: name, role: role } }) }, true);
+    }).then(function (u) {
+      SESS.user.name = name; SESS.user.role = role; store(SESS); writeRow();
+      return u;
+    });
+  }
+  /* the profiles table is optional: it makes the list of people easy to read in the dashboard */
+  function writeRow() {
+    if (!SESS || !SESS.user) return;
+    var u = SESS.user;
+    api('/rest/v1/altamar_profiles?on_conflict=id', {
+      method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ id: u.id, email: u.email, name: u.name || null, role: u.role || null, last_app: CFG.appId || CFG.app, last_seen: new Date().toISOString() })
+    }, true).catch(function () {});
+  }
+
+  function signUp(name, email, role, pass) {
+    return api('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email: email, password: pass, data: { name: name, role: role } }) })
+      .then(function (d) {
+        if (d && d.access_token) { store(fromToken(d)); SESS.user.name = name; SESS.user.role = role; store(SESS); writeRow(); emit(); return { signedIn: true }; }
+        return { signedIn: false };
+      });
+  }
+  function signIn(email, pass) {
+    return api('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: email, password: pass }) })
+      .then(function (d) { store(fromToken(d)); writeRow(); emit(); return SESS.user; });
+  }
+  function recover(email) {
+    return api('/auth/v1/recover', { method: 'POST', body: JSON.stringify({ email: email, redirect_to: location.origin + location.pathname }) });
+  }
+  function newPassword(pass) {
+    return fresh().then(function () { return api('/auth/v1/user', { method: 'PUT', body: JSON.stringify({ password: pass }) }, true); });
+  }
+  function google() {
+    try { sessionStorage.setItem('altamar.back', location.hash || ''); } catch (e) {}
+    location.href = CFG.url.replace(/\/+$/, '') + '/auth/v1/authorize?provider=google&redirect_to=' + encodeURIComponent(location.origin + location.pathname + location.search);
+  }
+  function signOut() {
+    var s = SESS; store(null); closeMenus(); emit();
+    if (s) fetch(CFG.url.replace(/\/+$/, '') + '/auth/v1/logout', { method: 'POST', headers: { apikey: CFG.key, Authorization: 'Bearer ' + s.access_token } }).catch(function () {});
+  }
+  function googleOn() {
+    if (GOOGLE !== null) return Promise.resolve(GOOGLE);
+    try { var c = sessionStorage.getItem('altamar.google'); if (c) { GOOGLE = c === '1'; return Promise.resolve(GOOGLE); } } catch (e) {}
+    return api('/auth/v1/settings', { method: 'GET' }).then(function (d) {
+      GOOGLE = !!(d && d.external && d.external.google);
+      try { sessionStorage.setItem('altamar.google', GOOGLE ? '1' : '0'); } catch (e) {}
+      return GOOGLE;
+    }).catch(function () { GOOGLE = false; return false; });
+  }
+
+  function user() { return SESS && SESS.user ? Object.assign({}, SESS.user) : null; }
+  function emit() { paintAll(); var u = user(); LISTENERS.forEach(function (f) { try { f(u); } catch (e) {} }); }
+
+  /* ---------- 3. look ---------- */
+  var CSS = '' +
+'.aa-btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 10px;border-radius:999px;border:1.5px solid currentColor;background:transparent;color:inherit;font:600 14px/1 var(--aa-font);cursor:pointer;white-space:nowrap;letter-spacing:0;text-transform:none}' +
+'.aa-btn:hover{background:color-mix(in srgb,currentColor 8%,transparent)}' +
+'.aa-btn svg{width:18px;height:18px;flex:none}' +
+'.aa-btn .aa-av{width:24px;height:24px;border-radius:50%;background:var(--aa-accent);color:var(--aa-accent-ink);display:grid;place-items:center;font:700 12px/1 var(--aa-font)}' +
+'.aa-btn.aa-in{padding-left:5px}' +
+'.aa-wrap{position:relative;display:inline-flex;align-items:center}' +
+'[data-compact] .aa-btn .aa-t{display:none}[data-compact] .aa-btn{padding:0;width:38px;justify-content:center}' +
+'@media (max-width:600px){.aa-wrap[data-phone-compact] .aa-btn .aa-t{display:none}.aa-wrap[data-phone-compact] .aa-btn{padding:0;width:38px;justify-content:center}}' +
+'.aa-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:2147483001;min-width:250px;max-width:min(320px,calc(100vw - 24px));background:var(--aa-bg);color:var(--aa-ink);border:1px solid var(--aa-line);border-radius:14px;box-shadow:0 18px 50px -18px rgba(0,0,0,.45);padding:14px;font:400 14px/1.45 var(--aa-font);text-align:left;text-transform:none;letter-spacing:0}' +
+'.aa-menu b{display:block;font-size:15px}.aa-menu .aa-mail{color:var(--aa-muted);font-size:13px;word-break:break-all}' +
+'.aa-menu .aa-role{display:inline-block;margin:8px 0 2px;padding:2px 9px;border-radius:999px;background:color-mix(in srgb,var(--aa-accent) 16%,transparent);font-size:12px;font-weight:600}' +
+'.aa-menu .aa-note{color:var(--aa-muted);font-size:12px;margin:8px 0 10px}' +
+'.aa-menu .aa-out{width:100%}' +
+'.aa-scrim{position:fixed;inset:0;z-index:2147483002;background:rgba(10,12,20,.55);display:grid;place-items:center;padding:16px;overflow:auto}' +
+'.aa-box{position:relative;width:min(440px,100%);background:var(--aa-bg);color:var(--aa-ink);border-radius:18px;box-shadow:0 30px 80px -20px rgba(0,0,0,.6);padding:26px 24px 22px;font:400 15px/1.5 var(--aa-font);text-align:left;text-transform:none;letter-spacing:0;max-height:calc(100vh - 32px);overflow:auto}' +
+'.aa-x{position:absolute;right:10px;top:10px;width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:var(--aa-muted);font-size:22px;cursor:pointer}' +
+'.aa-x:hover{background:color-mix(in srgb,var(--aa-ink) 8%,transparent)}' +
+'.aa-form{font:400 15px/1.5 var(--aa-font);color:var(--aa-ink);text-align:left;text-transform:none;letter-spacing:0}' +
+'.aa-kick{font:600 11px/1 var(--aa-font);letter-spacing:.14em;text-transform:uppercase;color:var(--aa-muted);margin:0 0 6px}' +
+'.aa-h{font:700 24px/1.15 var(--aa-font);margin:0 0 4px;letter-spacing:-.01em;color:var(--aa-ink)}' +
+'.aa-sub{margin:0 0 16px;color:var(--aa-muted);font-size:14px}' +
+'.aa-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;background:color-mix(in srgb,var(--aa-ink) 7%,transparent);margin:0 0 16px}' +
+'.aa-tabs button{border:0;border-radius:9px;padding:9px 6px;background:transparent;color:var(--aa-muted);font:600 14px/1.2 var(--aa-font);cursor:pointer}' +
+'.aa-tabs button[aria-selected=true]{background:var(--aa-bg);color:var(--aa-ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}' +
+'.aa-g{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:46px;border-radius:10px;border:1.5px solid var(--aa-line);background:#fff;color:#1f1f1f;font:600 15px/1 var(--aa-font);cursor:pointer}' +
+'.aa-g:hover{background:#f6f6f6}.aa-g svg{width:20px;height:20px}' +
+'.aa-or{display:flex;align-items:center;gap:10px;color:var(--aa-muted);font-size:12px;margin:14px 0}.aa-or::before,.aa-or::after{content:"";flex:1;height:1px;background:var(--aa-line)}' +
+'.aa-f{display:block;margin:0 0 12px}.aa-f>span{display:block;font:600 13px/1.3 var(--aa-font);margin:0 0 5px;color:var(--aa-ink)}' +
+'.aa-f input{width:100%;box-sizing:border-box;height:46px;padding:0 13px;border-radius:10px;border:1.5px solid var(--aa-line);background:var(--aa-field);color:var(--aa-ink);font:400 16px/1 var(--aa-font);text-transform:none;letter-spacing:0}' +
+'.aa-f input:focus{outline:none;border-color:var(--aa-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--aa-accent) 25%,transparent)}' +
+'.aa-role-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
+'.aa-role-pick label{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;height:46px;border-radius:10px;border:1.5px solid var(--aa-line);cursor:pointer;font:600 15px/1 var(--aa-font);background:var(--aa-field);color:var(--aa-ink)}' +
+'.aa-role-pick input{position:absolute;opacity:0;pointer-events:none}' +
+'.aa-role-pick label:has(input:checked){border-color:var(--aa-accent);background:color-mix(in srgb,var(--aa-accent) 14%,var(--aa-field));box-shadow:inset 0 0 0 1px var(--aa-accent)}' +
+'.aa-role-pick label:has(input:focus-visible){box-shadow:0 0 0 3px color-mix(in srgb,var(--aa-accent) 30%,transparent)}' +
+'.aa-go{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:48px;margin-top:4px;border:0;border-radius:10px;background:var(--aa-accent);color:var(--aa-accent-ink);font:700 15px/1 var(--aa-font);cursor:pointer;text-transform:none;letter-spacing:0}' +
+'.aa-go:hover{filter:brightness(1.06)}.aa-go:disabled{opacity:.6;cursor:wait}' +
+'.aa-link{border:0;background:none;padding:6px 0;color:var(--aa-ink);text-decoration:underline;text-underline-offset:3px;font:500 13px/1.3 var(--aa-font);cursor:pointer}' +
+'.aa-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}' +
+'.aa-msg{margin:10px 0 0;padding:10px 12px;border-radius:10px;font-size:14px}.aa-msg:empty{display:none}' +
+'.aa-msg.bad{background:color-mix(in srgb,#E5484D 14%,transparent);color:var(--aa-ink)}.aa-msg.ok{background:color-mix(in srgb,#30A46C 16%,transparent)}.aa-msg.work{background:color-mix(in srgb,var(--aa-ink) 7%,transparent)}' +
+'.aa-fine{margin:12px 0 0;font-size:12px;color:var(--aa-muted);line-height:1.5}.aa-fine a{color:inherit}' +
+'.aa-strip{position:absolute;left:0;right:0;top:0;height:4px;border-radius:18px 18px 0 0;background:linear-gradient(90deg,#12A9B8,#5CD3DB 45%,#E1A23C 55%,#7E8C5C)}' +
+'.aa-root{--aa-bg:#FFFFFF;--aa-field:#FFFFFF;--aa-ink:#14161C;--aa-muted:#5B6270;--aa-line:#D9DCE3}' +
+':root[data-theme="dark"] .aa-root{--aa-bg:#171A22;--aa-field:#10131A;--aa-ink:#EEF0F5;--aa-muted:#A3A9B6;--aa-line:#2E3340}' +
+'@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .aa-root{--aa-bg:#171A22;--aa-field:#10131A;--aa-ink:#EEF0F5;--aa-muted:#A3A9B6;--aa-line:#2E3340}}' +
+'@media (prefers-reduced-motion:no-preference){.aa-box{animation:aa-in .18s ease-out}@keyframes aa-in{from{transform:translateY(8px);opacity:0}to{transform:none;opacity:1}}}';
+
+  var ICON_USER = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.5" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 20.5c1.4-4 4.4-6 8-6s6.6 2 8 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var ICON_G = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>';
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function first(n) { return String(n || '').trim().split(/\s+/)[0] || ''; }
+  function rootVars(el) {
+    var t = CFG.theme || {};
+    el.classList.add('aa-root');
+    if (t.accent) el.style.setProperty('--aa-accent', t.accent);
+    if (t.accentInk) el.style.setProperty('--aa-accent-ink', t.accentInk);
+    el.style.setProperty('--aa-font', t.font || 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif');
+  }
+  function injectCSS() {
+    if (document.getElementById('aa-css')) return;
+    var s = document.createElement('style'); s.id = 'aa-css'; s.textContent = CSS; (document.head || document.documentElement).appendChild(s);
+  }
+
+  /* ---------- 4. header button ---------- */
+  function paintButton(host) {
+    host.setAttribute('data-aa-ready', '1');
+    var u = user();
+    var wrap = host.querySelector(':scope > .aa-wrap');
+    if (!wrap) { wrap = document.createElement('span'); wrap.className = 'aa-wrap'; host.appendChild(wrap); }
+    rootVars(wrap);
+    if (host.hasAttribute('data-compact')) wrap.setAttribute('data-compact', '');
+    if (host.hasAttribute('data-phone-compact')) wrap.setAttribute('data-phone-compact', '');
+    if (!on()) { wrap.innerHTML = ''; return; }
+    if (!u) {
+      wrap.innerHTML = '<button type="button" class="aa-btn" aria-haspopup="dialog">' + ICON_USER + '<span class="aa-t">Log in</span></button>';
+      wrap.firstChild.addEventListener('click', function () { open('signin'); });
+    } else {
+      var nm = u.name || u.email;
+      wrap.innerHTML = '<button type="button" class="aa-btn aa-in" aria-haspopup="menu" aria-expanded="false" title="' + esc(nm) + '"><span class="aa-av">' + esc((first(nm)[0] || '?').toUpperCase()) + '</span><span class="aa-t">' + esc(first(u.name) || 'Account') + '</span></button>';
+      var b = wrap.firstChild;
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var m = wrap.querySelector('.aa-menu');
+        if (m) { m.remove(); b.setAttribute('aria-expanded', 'false'); return; }
+        closeMenus();
+        m = document.createElement('div'); m.className = 'aa-menu'; m.setAttribute('role', 'menu');
+        m.innerHTML = '<b>' + esc(u.name || 'Your account') + '</b><div class="aa-mail">' + esc(u.email) + '</div>' +
+          (u.role ? '<span class="aa-role">' + (u.role === 'professor' ? 'Professor' : 'Student') + '</span>' : '') +
+          '<p class="aa-note">One Altamar account, signed in on every Altamar app in this browser.</p>' +
+          '<button type="button" class="aa-go aa-out" role="menuitem">Sign out</button>';
+        m.addEventListener('click', function (ev) { ev.stopPropagation(); });
+        m.querySelector('.aa-out').addEventListener('click', signOut);
+        wrap.appendChild(m); b.setAttribute('aria-expanded', 'true');
+      });
+    }
+  }
+  function closeMenus() { document.querySelectorAll('.aa-menu').forEach(function (m) { m.remove(); }); document.querySelectorAll('.aa-btn[aria-expanded=true]').forEach(function (b) { b.setAttribute('aria-expanded', 'false'); }); }
+  document.addEventListener('click', closeMenus);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenus(); var s = document.querySelector('.aa-scrim'); if (s) close(); } });
+
+  /* ---------- 5. forms ---------- */
+  function formHTML(mode, opts) {
+    opts = opts || {};
+    var app = esc(CFG.app);
+    var tabs = '<div class="aa-tabs" role="tablist"><button type="button" role="tab" data-aa-mode="signin" aria-selected="' + (mode === 'signin') + '">Sign in</button><button type="button" role="tab" data-aa-mode="signup" aria-selected="' + (mode === 'signup') + '">Create account</button></div>';
+    var g = '<div class="aa-gslot"></div>';
+    var fine = '<p class="aa-fine">One Altamar account works in Read Fast, UNI Made EZ, Vamos and Syllabus Desk. Your name, email and role are stored on a server in Canada and used only to run your account. Never sold or shared; delete it any time by asking' + (CFG.privacy ? ' (<a href="' + esc(CFG.privacy) + '">privacy</a>)' : '') + '.</p>';
+    if (mode === 'signup') return tabs +
+      '<p class="aa-kick">' + app + '</p><h2 class="aa-h">Create your account</h2><p class="aa-sub">Takes ten seconds. Everything in the app still works without one.</p>' + g +
+      '<form data-aa="signup" novalidate>' +
+      '<label class="aa-f"><span>Full name</span><input name="name" autocomplete="name" maxlength="80" required placeholder="First and last name"></label>' +
+      '<label class="aa-f"><span>Email</span><input name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" required placeholder="you@school.ca"></label>' +
+      '<div class="aa-f"><span id="aa-role-l">I am a</span><div class="aa-role-pick" role="radiogroup" aria-labelledby="aa-role-l"><label><input type="radio" name="role" value="student" required>Student</label><label><input type="radio" name="role" value="professor">Professor</label></div></div>' +
+      '<label class="aa-f"><span>Password (8 or more characters)</span><input name="pass" type="password" autocomplete="new-password" minlength="8" required></label>' +
+      '<label class="aa-f"><span>Password again</span><input name="pass2" type="password" autocomplete="new-password" minlength="8" required></label>' +
+      '<button class="aa-go" type="submit">Create account</button><div class="aa-msg" role="status"></div></form>' + fine;
+    if (mode === 'signin') return tabs +
+      '<p class="aa-kick">' + app + '</p><h2 class="aa-h">Welcome back</h2><p class="aa-sub">Sign in to your Altamar account.</p>' + g +
+      '<form data-aa="signin" novalidate>' +
+      '<label class="aa-f"><span>Email</span><input name="email" type="email" inputmode="email" autocomplete="email" maxlength="160" required placeholder="you@school.ca"></label>' +
+      '<label class="aa-f"><span>Password</span><input name="pass" type="password" autocomplete="current-password" required></label>' +
+      '<button class="aa-go" type="submit">Sign in</button>' +
+      '<div class="aa-row"><button type="button" class="aa-link" data-aa-mode="forgot">Forgot password?</button><button type="button" class="aa-link" data-aa-mode="signup">New here? Create an account</button></div>' +
+      '<div class="aa-msg" role="status"></div></form>';
+    if (mode === 'forgot') return '<p class="aa-kick">' + app + '</p><h2 class="aa-h">Reset your password</h2><p class="aa-sub">We will email you a link to choose a new one.</p>' +
+      '<form data-aa="forgot" novalidate><label class="aa-f"><span>Email</span><input name="email" type="email" inputmode="email" autocomplete="email" required></label>' +
+      '<button class="aa-go" type="submit">Send the link</button><div class="aa-row"><button type="button" class="aa-link" data-aa-mode="signin">Back to sign in</button></div><div class="aa-msg" role="status"></div></form>';
+    if (mode === 'reset') return '<p class="aa-kick">' + app + '</p><h2 class="aa-h">Choose a new password</h2><p class="aa-sub">You are signed in. Pick a new password for next time.</p>' +
+      '<form data-aa="reset" novalidate><label class="aa-f"><span>New password (8 or more characters)</span><input name="pass" type="password" autocomplete="new-password" minlength="8" required></label>' +
+      '<label class="aa-f"><span>New password again</span><input name="pass2" type="password" autocomplete="new-password" minlength="8" required></label>' +
+      '<button class="aa-go" type="submit">Save password</button><div class="aa-msg" role="status"></div></form>';
+    if (mode === 'profile') { var u = user() || {}; return '<p class="aa-kick">' + app + '</p><h2 class="aa-h">One more step</h2><p class="aa-sub">Tell us who you are to finish your account.</p>' +
+      '<form data-aa="profile" novalidate><label class="aa-f"><span>Full name</span><input name="name" autocomplete="name" maxlength="80" required value="' + esc(u.name || '') + '"></label>' +
+      '<div class="aa-f"><span id="aa-role-p">I am a</span><div class="aa-role-pick" role="radiogroup" aria-labelledby="aa-role-p"><label><input type="radio" name="role" value="student" required' + (u.role === 'student' ? ' checked' : '') + '>Student</label><label><input type="radio" name="role" value="professor"' + (u.role === 'professor' ? ' checked' : '') + '>Professor</label></div></div>' +
+      '<button class="aa-go" type="submit">Finish</button><div class="aa-msg" role="status"></div></form>'; }
+    if (mode === 'done') { var v = user() || {}; return '<p class="aa-kick">' + app + '</p><h2 class="aa-h">You are signed in' + (first(v.name) ? ', ' + esc(first(v.name)) : '') + '</h2><p class="aa-sub">' + esc(v.email || '') + '</p><button type="button" class="aa-go" data-aa-close>Continue</button>'; }
+    return '';
+  }
+  function fill(host, mode, opts) {
+    host.__aa = { mode: mode, opts: opts || {} };
+    host.innerHTML = formHTML(mode, opts);
+    host.querySelectorAll('[data-aa-mode]').forEach(function (b) { b.addEventListener('click', function () { fill(host, b.getAttribute('data-aa-mode'), opts); }); });
+    host.querySelectorAll('[data-aa-close]').forEach(function (b) { b.addEventListener('click', function () { close(); if (opts.onDone) opts.onDone(user()); }); });
+    var slot = host.querySelector('.aa-gslot');
+    if (slot) googleOn().then(function (ok) {
+      if (!ok || !slot.isConnected) return;
+      slot.innerHTML = '<button type="button" class="aa-g">' + ICON_G + 'Continue with Google</button><div class="aa-or">or with email</div>';
+      slot.querySelector('.aa-g').addEventListener('click', google);
+    });
+    var f = host.querySelector('form'); if (f) f.addEventListener('submit', function (e) { e.preventDefault(); submit(host, f, opts); });
+    var i = host.querySelector('input:not([type=radio])'); if (i && opts.focus !== false) setTimeout(function () { try { i.focus({ preventScroll: true }); } catch (e) {} }, 60);
+  }
+  function say(f, kind, text) { var m = f.querySelector('.aa-msg'); if (!m) return; m.className = 'aa-msg' + (kind ? ' ' + kind : ''); m.textContent = text || ''; }
+  var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  function submit(host, f, opts) {
+    var v = function (n) { var x = f.elements[n]; return x ? String(x.value || '').trim() : ''; };
+    var role = (f.querySelector('input[name=role]:checked') || {}).value || '';
+    var btn = f.querySelector('.aa-go');
+    var kind = f.getAttribute('data-aa');
+    var done = function () { var u = user(); if (host.closest('.aa-scrim')) close(); else fill(host, 'done', opts); if (opts.onDone) opts.onDone(u); if (window.AltamarAccount.toast) window.AltamarAccount.toast('Signed in' + (first(u && u.name) ? ' as ' + first(u.name) : '') + '.'); };
+    var fail = function (e) { say(f, 'bad', e.message || String(e)); btn.disabled = false; };
+    if (kind === 'signup') {
+      var name = v('name'), email = v('email').toLowerCase(), p1 = f.elements.pass.value, p2 = f.elements.pass2.value;
+      if (name.length < 2) return say(f, 'bad', 'Type your full name.');
+      if (!EMAIL.test(email)) return say(f, 'bad', 'That email does not look right. Check it over.');
+      if (!role) return say(f, 'bad', 'Choose Student or Professor.');
+      if (p1.length < 8) return say(f, 'bad', 'Pick a password of at least 8 characters.');
+      if (p1 !== p2) return say(f, 'bad', 'The two passwords are not the same.');
+      btn.disabled = true; say(f, 'work', 'Creating your account…');
+      return signUp(name, email, role, p1).then(function (r) {
+        if (r.signedIn) return done();
+        btn.disabled = false; say(f, 'ok', 'Account created. Open the confirmation link we sent to ' + email + ', then sign in.');
+      }).catch(fail);
+    }
+    if (kind === 'signin') {
+      var em = v('email').toLowerCase(), pw = f.elements.pass.value;
+      if (!EMAIL.test(em)) return say(f, 'bad', 'That email does not look right.');
+      if (!pw) return say(f, 'bad', 'Type your password.');
+      btn.disabled = true; say(f, 'work', 'Signing you in…');
+      return signIn(em, pw).then(function (u) { if (!u.role || !u.name) return fill(host, 'profile', opts); done(); }).catch(fail);
+    }
+    if (kind === 'forgot') {
+      var e3 = v('email').toLowerCase(); if (!EMAIL.test(e3)) return say(f, 'bad', 'That email does not look right.');
+      btn.disabled = true; say(f, 'work', 'Sending…');
+      return recover(e3).then(function () { btn.disabled = false; say(f, 'ok', 'If there is an account for ' + e3 + ', a reset link is on its way. Check your inbox.'); }).catch(fail);
+    }
+    if (kind === 'reset') {
+      var a = f.elements.pass.value, b = f.elements.pass2.value;
+      if (a.length < 8) return say(f, 'bad', 'Use at least 8 characters.'); if (a !== b) return say(f, 'bad', 'The two passwords are not the same.');
+      btn.disabled = true; say(f, 'work', 'Saving…');
+      return newPassword(a).then(function () { if (!(user() || {}).role) return fill(host, 'profile', opts); done(); }).catch(fail);
+    }
+    if (kind === 'profile') {
+      var n2 = v('name'); if (n2.length < 2) return say(f, 'bad', 'Type your full name.'); if (!role) return say(f, 'bad', 'Choose Student or Professor.');
+      btn.disabled = true; say(f, 'work', 'Saving…');
+      return saveProfile(n2, role).then(function () { emit(); done(); }).catch(fail);
+    }
+  }
+
+  /* ---------- 6. the modal ---------- */
+  var LAST_FOCUS = null;
+  function open(mode, opts) {
+    if (!on()) return;
+    injectCSS(); close(true); closeMenus();
+    LAST_FOCUS = document.activeElement;
+    var s = document.createElement('div'); s.className = 'aa-scrim'; rootVars(s);
+    s.innerHTML = '<div class="aa-box" role="dialog" aria-modal="true" aria-label="Your Altamar account"><span class="aa-strip"></span><button type="button" class="aa-x" aria-label="Close">×</button><div class="aa-form"></div></div>';
+    s.addEventListener('mousedown', function (e) { if (e.target === s) close(); });
+    s.querySelector('.aa-x').addEventListener('click', function () { close(); });
+    document.body.appendChild(s);
+    fill(s.querySelector('.aa-form'), mode || 'signin', opts || {});
+  }
+  function close(quiet) {
+    var s = document.querySelector('.aa-scrim'); if (!s) return;
+    s.remove(); if (!quiet && LAST_FOCUS && LAST_FOCUS.focus) try { LAST_FOCUS.focus(); } catch (e) {}
+  }
+
+  /* ---------- 7. mounting ---------- */
+  function paintAll() {
+    if (!READY) return;
+    injectCSS();
+    document.querySelectorAll('[data-altamar-account]').forEach(paintButton);
+    document.querySelectorAll('[data-altamar-form]').forEach(function (h) {
+      if (h.getAttribute('data-aa-ready') && h.__aa && !(h.__aa.mode === 'done' && !user())) return;
+      h.setAttribute('data-aa-ready', '1'); rootVars(h); h.classList.add('aa-form');
+      if (!on()) { h.innerHTML = ''; return; }
+      fill(h, user() ? 'done' : (h.getAttribute('data-altamar-form') || 'signup'), { focus: false, onDone: h.__aaDone });
+    });
+  }
+  function watch() {
+    if (!window.MutationObserver) return;
+    var t = null;
+    new MutationObserver(function (list) {
+      for (var i = 0; i < list.length; i++) for (var j = 0; j < list[i].addedNodes.length; j++) {
+        var n = list[i].addedNodes[j];
+        if (n.nodeType === 1 && (n.matches('[data-altamar-account],[data-altamar-form]') || n.querySelector('[data-altamar-account]:not([data-aa-ready]),[data-altamar-form]:not([data-aa-ready])'))) {
+          clearTimeout(t); t = setTimeout(paintAll, 0); return;
+        }
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+  window.addEventListener('storage', function (e) {
+    if (e.key !== KEY) return;
+    SESS = load(); emit();
+  });
+
+  function init(cfg) {
+    Object.assign(CFG, cfg || {});
+    SESS = load();
+    READY = true;
+    var go = function () {
+      injectCSS(); watch(); paintAll();
+      if (!on()) return;
+      if (PENDING && PENDING.type === 'error') { open('signin'); setTimeout(function () { var f = document.querySelector('.aa-scrim form'); if (f) say(f, 'bad', 'Google sign-in did not finish: ' + PENDING.msg); }, 80); return; }
+      if (PENDING) {
+        var p = PENDING; PENDING = null;
+        SESS = { access_token: p.d.access_token, refresh_token: p.d.refresh_token, expires_at: Date.now() + p.d.expires_in * 1000 - 30000, user: {} };
+        api('/auth/v1/user', { method: 'GET' }, true).then(function (u) {
+          store(fromToken(p.d, u)); writeRow(); emit();
+          if (p.type === 'recovery') open('reset');
+          else if (!SESS.user.role || !SESS.user.name) open('profile');
+        }).catch(function () { store(null); emit(); });
+        return;
+      }
+      if (SESS) {
+        getUser().then(function (u) { var m = (u && u.user_metadata) || {}; SESS.user = Object.assign({}, SESS.user, { id: u.id, email: u.email, name: m.name || m.full_name || SESS.user.name || '', role: m.role || SESS.user.role || '', provider: (u.app_metadata && u.app_metadata.provider) || SESS.user.provider || 'email' }); store(SESS); writeRow(); emit(); if (!SESS.user.role || !SESS.user.name) open('profile'); })
+          .catch(function (e) { if (e.status === 401 || e.status === 403) { store(null); emit(); } });
+      }
+      emit();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+    return api;
+  }
+
+  window.AltamarAccount = {
+    init: init, user: user, signedIn: function () { return !!SESS; }, open: open, close: close, signOut: signOut,
+    on: function (f) { LISTENERS.push(f); return function () { LISTENERS = LISTENERS.filter(function (g) { return g !== f; }); }; },
+    token: function () { return fresh().then(function (s) { return s.access_token; }); },
+    session: function () { return SESS; },
+    refreshFromStorage: function () { SESS = load(); emit(); },
+    mount: function (el, mode, onDone) { el.__aaDone = onDone; el.setAttribute('data-altamar-form', mode || 'signup'); el.removeAttribute('data-aa-ready'); paintAll(); },
+    available: on
+  };
+})();
+
+</script>
+<script>AltamarAccount.init({"url": "https://gwwiaijfqovhizrmfxuk.supabase.co", "key": "sb_publishable_XGdorbBh5VFVwwBx_UgApQ_EoN0nRqo", "app": "UNI Made EZ", "appId": "uni-made-ez", "privacy": "#/rights", "theme": {"accent": "#111111", "accentInk": "#C6F432", "font": "\"Space Grotesk\",\"Helvetica Neue\",Helvetica,Arial,sans-serif"}});</script>
 </head>
 <body>
 <noscript><div style="max-width:620px;margin:12vh auto;padding:0 24px;font:16px/1.6 -apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif;color:#0E2A3A"><h1 style="font-size:1.6rem">UNI Made EZ needs JavaScript</h1><p>Everything here — reading your files, building the cards, marking the quiz — runs inside your own browser, so the page can't do anything without JavaScript switched on. Turn it on for this site and reload.</p></div></noscript>
@@ -52527,7 +52977,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
 (() => {
   // BUILD — bump this whenever a new index.html goes up to GitHub Pages. It shows in the footer, so
   // opening the live site and reading the footer tells you which build you are actually looking at.
-  const BUILD = { v: '2.96', date: '1 December 2026', year: 2026 };
+  const BUILD = { v: '2.97', date: '2 December 2026', year: 2026 };
   // assembled at run time so the address is not a plain string in the page source (address-harvesting bots on a public site)
   const OWNER_EMAIL = ['johnsonxcorp', ['outlook', 'com'].join('.')].join('@');
   /* The one sentence that says what this is. It appears under the wordmark, and build.js uses
@@ -52540,6 +52990,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
      because the person who needs it is the one who just watched the app refresh itself and wants to
      know what moved. Trim the tail when it gets past a dozen; nobody reads further back than that. */
   const WHATS_NEW = [
+    ['2.97', '<b>Accounts.</b> Log in from the top bar with your email and a password, or with Google once it is switched on. Signing up asks for your name, email and whether you are a student or a professor. It is one Altamar account: the same sign-in works in Read Fast, Vamos and Syllabus Desk. Everything still works without one, and your files never leave this browser.'],
     ['2.96', '<b>A look of its own: Highlighter.</b> White graph paper, black ink and bold outlines, an electric-lime EZ and highlighter yellow and pink, with new headings. In dark mode, lime is now the accent. Your courses, files and progress are exactly as they were.'],
     ['2.95', '<b>A new look: Field Notebook.</b> The same graph paper, hairlines and lime EZ, now on warm sand paper with sea-teal ink, square corners and a pencilled horizon where the Kamloops benchlands meet the sea. Subjects get their own colours, lists lose a doubled bullet, and the footer matches the other Altamar apps. Your courses, files and progress are exactly as they were.'],
     ['2.94', '<b>A tidier footer.</b> The note, the Suggest button, the maker\u2019s mark, the rights line and the version now sit in two clean rows instead of one crowded line, and nothing runs off the screen on a phone. Nothing else changed.'],
@@ -53679,6 +54130,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
 
   /* ---------- rendering ---------- */
   const app = document.getElementById('app');
+  /* 2.97: the Altamar account. Signing in anywhere (this app or another Altamar app) counts as signing up. */
+  function syncAccount(u) {
+    const r = parseRoute();
+    if (u) {
+      const had = state.unlock && state.unlock.alt && state.unlock.id === u.id && state.unlock.name === u.name;
+      if (had) return;
+      if (!(state.unlock && state.unlock.owner)) { state.unlock = { name: u.name || u.email, email: u.email, role: u.role || '', id: u.id, at: Date.now(), alt: true }; saveUnlock(state.unlock); }
+      state.pendingSignup = null;
+      if (r.name === 'signup') { go(r.q.next || '/'); return; }
+      if (!state.welcome) { markWelcome('in'); if (location.hash.length < 3 || r.name === 'home') { render(); return; } go(state.welcomeNext || '/'); return; }
+      render();
+    } else if (state.unlock && state.unlock.alt) {
+      state.unlock = null; saveUnlock(null); render();
+    }
+  }
+  if (window.AltamarAccount) AltamarAccount.on(syncAccount);
   function render() {
     const r = parseRoute();
     stopSpeech();
@@ -53714,10 +54181,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
     // Nothing is locked since v2.27, so the chip that said so was telling every visitor a free app
     // was a paywalled one. It now appears only if the gate is ever switched back on.
     if (!state.unlock) return SIGNUP_REQUIRED ? `<div class="account locked"><span class="dot"></span><span>Summary &amp; Quiz locked</span></div>` : '';
+    if (state.unlock.alt) return '';   /* 2.97: the account button in the top bar shows who is signed in */
     const who = state.unlock.owner ? 'Owner' : esc(state.unlock.name.split(' ')[0]);
     return `<div class="account"><span class="dot"></span><span>${who}</span><button type="button" data-act="signout">Sign out</button></div>`;
   }
   function ctaCell() {
+    if (window.AltamarAccount && AltamarAccount.available()) return `<div class="cta acct-cell" data-altamar-account data-phone-compact></div>`;
     if (state.unlock) return '';
     return `<div class="cta"><a class="btn cell" href="#/signup">Sign up <span class="arr">→</span></a></div>`;
   }
@@ -59549,7 +60018,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
           <li><b>${esc(groups.map(g => g.name).join(' and '))} courses</b><span>written out in full, free, no sign-up needed</span></li>
           <li><b>Your own lecture files</b><span>turned into flash cards, a summary, the key information and a quiz</span></li>
         </ul>
-        <form class="form-grid" data-form="welcome">
+        ${(window.AltamarAccount && AltamarAccount.available()) ? `<div class="welcome-acct" data-altamar-form="signup"></div>
+        <div class="welcome-acts"><button class="btn lg" type="button" data-act="welcome-skip">Skip for now</button></div>
+        <p class="fine">An account is optional and the whole app works without one. It is one Altamar account, the same in Read Fast, Vamos and Syllabus Desk. Your course files, cards and answers stay in this browser. <a href="#/rights">What the app sends, in full</a>.</p>
+        <button type="button" class="owner-link" data-act="go-owner">I'm the owner &mdash; I have an access code</button>` : `<form class="form-grid" data-form="welcome">
           <div class="field"><label for="wc-name">Your name</label><input class="input" id="wc-name" name="name" maxlength="80" autocomplete="name" placeholder="First and last name"></div>
           <div class="field"><label for="wc-email">Email address</label><input class="input" id="wc-email" name="email" type="email" maxlength="120" autocomplete="email" placeholder="you@mytru.ca"></div>
           <div class="err-text" id="wc-err" hidden></div>
@@ -59559,7 +60031,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
           </div>
           <p class="fine">Signing up is optional and unlocks nothing &mdash; <b>the whole app works either way</b>, and you are never asked again. It only tells ${esc(OWNER_NAME)} that someone is using UNI Made EZ. If you do sign up, your name and email are stored in Canada, used for nothing but that, never sold or shared, and deleted the moment you ask. Either way the app counts how many people open it, using a random id that says nothing about you. Your course files, cards, answers and progress stay in this browser and are never sent anywhere. <a href="#/rights">What the app sends, in full</a>.</p>
           <button type="button" class="owner-link" data-act="go-owner">I'm the owner &mdash; I have an access code</button>
-        </form>
+        </form>`}
       </div>
     </div></main>${foot()}`);
     state.welcomeNext = (r && r.name === 'home') ? '/' : location.hash.slice(1) || '/';
@@ -59575,6 +60047,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
     const next = q.next || '/';
     const p = state.pendingSignup;
     if (isUnlocked()) { go(next); return; }
+    if (window.AltamarAccount && AltamarAccount.available()) {
+      app.innerHTML = frame(`${topbar(`<a href="#/">Subjects</a><span class="sep">/</span><strong>Account</strong>`)}
+      <main id="main" tabindex="-1"><div class="gate">
+        <div class="art halftone"><span class="shape" aria-hidden="true">EZ</span></div>
+        <div class="form">
+          <div class="signup-acct" data-altamar-form="signup"></div>
+          <a class="owner-link" href="${esc(next === '/' ? '#/' : '#' + next)}">No thanks — take me to the app</a>
+          <button type="button" class="owner-link" data-act="go-owner">I'm the owner — I have an access code</button>
+        </div>
+      </div></main>${foot()}`);
+      return;
+    }
     const step2 = p ? `<div class="stack">
         <div class="notice ok">Thanks, ${esc(p.name.split(' ')[0])}. One more step: send the sign-up email so ${esc(OWNER_NAME)} knows you're here.</div>
         <a class="btn primary lg block" href="${mailtoFor(p.name, p.email)}" target="_blank" rel="noopener" data-act="signup-send">Open my email app with the sign-up <span class="arr">→</span></a>
