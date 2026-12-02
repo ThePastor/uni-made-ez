@@ -1,7 +1,7 @@
 # Accessibility Statement — UNI Made EZ
 
 **Publisher:** Altamar Digital Studio, British Columbia, Canada
-**Application:** UNI Made EZ — <https://thepastor.github.io/uni-made-ez/>
+**Application:** UNI Made EZ — <https://altamar.studio/uni-made-ez/>
 **Version:** v2.27, 14 September 2026
 **Standard targeted:** WCAG 2.1 Level AA, with Level AAA contrast for body text
 **Feedback / barrier reports:** altamardigitalstudio@gmail.com

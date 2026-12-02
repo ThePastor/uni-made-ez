@@ -35,15 +35,15 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="UNI Made EZ">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="canonical" href="https://thepastor.github.io/uni-made-ez/">
+<link rel="canonical" href="https://altamar.studio/uni-made-ez/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="UNI Made EZ">
 <meta property="og:locale" content="en_CA">
-<meta property="og:url" content="https://thepastor.github.io/uni-made-ez/">
+<meta property="og:url" content="https://altamar.studio/uni-made-ez/">
 <meta property="og:title" content="UNI Made EZ — two ways to study, both in your browser">
 <meta property="og:description" content="Two ways to study: courses written out in full, or your own lecture files turned into cards, summaries and quizzes. Both run entirely in your browser.">
-<meta property="og:image" content="https://thepastor.github.io/uni-made-ez/preview.png">
-<meta property="og:image:secure_url" content="https://thepastor.github.io/uni-made-ez/preview.png">
+<meta property="og:image" content="https://altamar.studio/uni-made-ez/preview.png">
+<meta property="og:image:secure_url" content="https://altamar.studio/uni-made-ez/preview.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -51,7 +51,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="UNI Made EZ — two ways to study, both in your browser">
 <meta name="twitter:description" content="Two ways to study: courses written out in full, or your own lecture files turned into cards, summaries and quizzes. Both run entirely in your browser.">
-<meta name="twitter:image" content="https://thepastor.github.io/uni-made-ez/preview.png">
+<meta name="twitter:image" content="https://altamar.studio/uni-made-ez/preview.png">
 <meta name="twitter:image:alt" content="UNI Made EZ — courses taught in full, and your own lecture files turned into flash cards, summaries and quizzes">
 <style>
 /* UNI Made EZ — visual system
@@ -2977,7 +2977,7 @@ body::before { content: ""; position: fixed; left: 0; right: 0; top: 0; height: 
    Copyright © 2026 Anndy Johnson, operating as Altamar Digital Studio. All rights reserved.
 
    Plain REST against Supabase Auth, no SDK. All four apps live on the same site
-   (thepastor.github.io), so they share one localStorage: signing in on one app
+   (altamar.studio), so they share one localStorage: signing in on one app
    signs you in on all of them, and signing out signs you out of all of them.
 
    What it asks for: name, email, whether you are a student or a professor, and a
@@ -53642,7 +53642,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
   // Where is this page running? Inside the Claude artifact frame a page cannot start a download of its own,
   // so every "save" there hands the text over to copy instead. The live site and the standalone file save real files.
   const IN_ARTIFACT = !!(window.__FRAME_PREAMBLE || (window.claude && typeof window.claude.use === 'function'));
-  const LIVE_URL = 'https://thepastor.github.io/uni-made-ez/';
+  const LIVE_URL = 'https://altamar.studio/uni-made-ez/';
 
   /* ---------- installable app ----------
      On the live https site a service worker keeps a copy of the page, so it opens with no
@@ -54229,7 +54229,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
   /* The footer carries the copyright line on every page. A notice does not create the right — that
      exists from the moment the code is written — but it removes any argument that a copier did not
      know, and it is the one place a reader is certain to see it. */
-  const foot = () => `<footer class="foot"><p class="foot-note">Study material is built on your device by the built-in study engine — your files never leave your browser. Check it against your course notes.</p><div class="foot-actions"><button type="button" class="suggest-link" data-act="suggest">Suggest an idea</button></div><div class="foot-legal"><span class="foot-maker"><span class="by">Built by</span><a class="jxc-home" href="https://thepastor.github.io/" target="_blank" rel="noopener" title="Altamar Digital Studio — see all our apps" style="color:inherit;text-decoration:none">${makerMark()}</a></span><a class="rights" href="#/rights">&copy; ${BUILD.year} ${OWNER_NAME} &middot; All rights reserved</a><button type="button" class="build" data-act="whats-new" title="What changed in this version">v${BUILD.v} &middot; ${BUILD.date}</button></div></footer>`;
+  const foot = () => `<footer class="foot"><p class="foot-note">Study material is built on your device by the built-in study engine — your files never leave your browser. Check it against your course notes.</p><div class="foot-actions"><button type="button" class="suggest-link" data-act="suggest">Suggest an idea</button></div><div class="foot-legal"><span class="foot-maker"><span class="by">Built by</span><a class="jxc-home" href="https://altamar.studio/" target="_blank" rel="noopener" title="Altamar Digital Studio — see all our apps" style="color:inherit;text-decoration:none">${makerMark()}</a></span><a class="rights" href="#/rights">&copy; ${BUILD.year} ${OWNER_NAME} &middot; All rights reserved</a><button type="button" class="build" data-act="whats-new" title="What changed in this version">v${BUILD.v} &middot; ${BUILD.date}</button></div></footer>`;
   const frame = html => `<div class="frame">${html}</div>`;
 
   /* ---------- home ---------- */

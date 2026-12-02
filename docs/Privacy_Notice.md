@@ -1,7 +1,7 @@
 # Privacy Notice — UNI Made EZ
 
 **Publisher:** Altamar Digital Studio, British Columbia, Canada
-**Application:** UNI Made EZ — <https://thepastor.github.io/uni-made-ez/>
+**Application:** UNI Made EZ — <https://altamar.studio/uni-made-ez/>
 **Version this notice describes:** v2.86, 3 November 2026
 **Privacy contact:** altamardigitalstudio@gmail.com
 **Applicable law:** *Personal Information Protection Act* (SBC 2003, c. 63) (British Columbia)

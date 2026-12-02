@@ -1,6 +1,6 @@
 # Published — how to update it
 
-UNI Made EZ is live at **https://thepastor.github.io/uni-made-ez/**
+UNI Made EZ is live at **https://altamar.studio/uni-made-ez/**
 Repo: https://github.com/ThePastor/uni-made-ez (public, branch `main`, folder `/ (root)`)
 First published 31 August 2026 as build v1.0.
 
