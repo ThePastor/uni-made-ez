@@ -1,7 +1,7 @@
 # Terms of use
 
 **UNI Made EZ** — https://altamar.studio/uni-made-ez/
-Published by **Altamar Digital Studio**. Last updated 3 November 2026 (v2.86).
+Published by **Altamar Digital Studio**. Last updated 2 December 2026 (v2.100).
 
 Using the app means accepting these terms. They are short on purpose, and they
 try to describe what the app actually does rather than what a template says.
