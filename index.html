@@ -52977,7 +52977,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
 (() => {
   // BUILD — bump this whenever a new index.html goes up to GitHub Pages. It shows in the footer, so
   // opening the live site and reading the footer tells you which build you are actually looking at.
-  const BUILD = { v: '2.98', date: '2 December 2026', year: 2026 };
+  const BUILD = { v: '2.99', date: '2 December 2026', year: 2026 };
   // assembled at run time so the address is not a plain string in the page source (address-harvesting bots on a public site)
   const OWNER_EMAIL = ['johnsonxcorp', ['outlook', 'com'].join('.')].join('@');
   /* The one sentence that says what this is. It appears under the wordmark, and build.js uses
@@ -52990,7 +52990,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
      because the person who needs it is the one who just watched the app refresh itself and wants to
      know what moved. Trim the tail when it gets past a dozen; nobody reads further back than that. */
   const WHATS_NEW = [
-    ['2.98', "<b>Moving to altamar.studio on Saturday, December 5, 2026: back up first.</b>"],
+    ['2.99', "<b>Now at altamar.studio: if your data is missing, restore it from your backup file.</b>"],
     ['2.97', '<b>Accounts.</b> Log in from the top bar with your email and a password, or with Google once it is switched on. Signing up asks for your name, email and whether you are a student or a professor. It is one Altamar account: the same sign-in works in Read Fast, Vamos and Syllabus Desk. Everything still works without one, and your files never leave this browser.'],
     ['2.96', '<b>A look of its own: Highlighter.</b> White graph paper, black ink and bold outlines, an electric-lime EZ and highlighter yellow and pink, with new headings. In dark mode, lime is now the accent. Your courses, files and progress are exactly as they were.'],
     ['2.95', '<b>A new look: Field Notebook.</b> The same graph paper, hairlines and lime EZ, now on warm sand paper with sea-teal ink, square corners and a pencilled horizon where the Kamloops benchlands meet the sea. Subjects get their own colours, lists lose a doubled bullet, and the footer matches the other Altamar apps. Your courses, files and progress are exactly as they were.'],
@@ -61789,39 +61789,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = globalThis
   })();
 })();
 
-</script>
-<!-- Moving notice: shown only at the old address (thepastor.github.io), until the move on Saturday, December 5, 2026. -->
-<style>
-.mv-note{position:relative;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:0;padding:12px 16px;
-  background:#fff3c4;color:#2b2200;border-bottom:2px solid #d9a900;font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-.mv-note p{margin:0;flex:1 1 320px;max-width:72ch}
-.mv-note b{font-weight:700}
-.mv-note .mv-acts{display:flex;gap:8px;flex-wrap:wrap}
-.mv-note button{font:inherit;font-weight:600;padding:7px 14px;border-radius:8px;cursor:pointer;border:2px solid #2b2200}
-.mv-note .mv-go{background:#2b2200;color:#fff}
-.mv-note .mv-later{background:transparent;color:#2b2200}
-.mv-note button:focus-visible{outline:3px solid #0050c8;outline-offset:2px}
-</style>
-<script>
-(function () {
-  if (location.hostname !== 'thepastor.github.io') return;
-  var KEY = 'altamar.moving.dismissed.uni-made-ez';
-  try { if (sessionStorage.getItem(KEY)) return; } catch (e) {}
-  function show() {
-    var box = document.createElement('div');
-    box.className = 'mv-note';
-    box.setAttribute('role', 'region');
-    box.setAttribute('aria-label', 'Moving notice');
-    box.innerHTML = '<p>' + "<b>UNI Made EZ is moving to altamar.studio/uni-made-ez on Saturday, December 5, 2026.</b> Your subjects, files and progress are saved in this browser only, so they won’t come with it. Before then, open <b>Backup &amp; restore</b> and press <b>Back up everything</b> to save them to a file. At the new address, use <b>Restore from a backup file…</b>. The old address will send you to the new one." + '</p><div class="mv-acts">' + "<button type=\"button\" class=\"mv-go\" data-act=\"backup-open\">Backup &amp; restore</button>" +
-      '<button type="button" class="mv-later">Not now</button></div>';
-    box.querySelector('.mv-later').addEventListener('click', function () {
-      try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
-      if (box.parentNode) box.parentNode.removeChild(box);
-    });
-    document.body.insertBefore(box, document.body.firstChild);
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show); else show();
-})();
 </script>
 </body>
 </html>
